@@ -62,6 +62,10 @@ def upsert(client: Client, table: str, rows: list[dict]) -> None:
 
 def main() -> None:
     db = get_client()
+    preferred_off_by_employee = {
+        ident(f"employee-{code}"): (number - 1) % 7
+        for number, (code, _first, _last) in enumerate(PEOPLE, 1)
+    }
     upsert(db, "pods", [
         {"id":ident(f"pod-{slug}"),"name":name,
          "description":"Fictional sample operations pod"} for slug,name in PODS])
@@ -110,22 +114,42 @@ def main() -> None:
                 "shift_name":"day","starts_on":str(START),"active":True})
         for pidx in sorted({p for _,p in pairs}):
             weekdays,holiday_open=CALENDARS[(brand_no-1)%len(CALENDARS)]
+            assigned_people = [
+                person_no for person_no, process_index in pairs if process_index == pidx
+            ]
+            # Keep the fictional sample internally feasible: a single-person
+            # process is closed on its assigned worker's preferred weekly off.
+            # For a shared process, close it only when all assigned workers are off.
+            operating_weekdays = set(weekdays)
+            if len(assigned_people) == 1:
+                employee_id = ident(f"employee-E{assigned_people[0]:03d}")
+                operating_weekdays.discard(preferred_off_by_employee[employee_id])
+            elif brand_no == 25:
+                # The shared two-person process has both workers off on distinct days.
+                operating_weekdays.difference_update(
+                    preferred_off_by_employee[ident(f"employee-E{person_no:03d}")]
+                    for person_no in assigned_people
+                )
+            # Do not demand more staff than this pair has assigned.
+            minimum_weekday = (
+                2 if brand_no == 25 and PROCESSES[pidx][0] == "CS" else 1
+            )
             rules.append({
                 "id":ident(f"rule-{brand_no}-{PROCESSES[pidx][0]}"),
                 "brand_id":ident(f"brand-{brand_no:02d}"),
                 "process_id":ident(f"process-{PROCESSES[pidx][0]}"),
-                "operating_weekdays":weekdays,
+                "operating_weekdays":sorted(operating_weekdays),
                 "works_on_public_holidays":holiday_open,
-                "min_staff_weekday":2 if brand_no in (6,13,20) or (brand_no==25 and PROCESSES[pidx][0]=="CS") else 1,
-                "min_staff_saturday":1 if 6 in weekdays else 0,
-                "min_staff_sunday":1 if 0 in weekdays else 0,
-                "effective_from":str(START)})
+                "min_staff_weekday":minimum_weekday,
+                "min_staff_saturday":1 if 6 in operating_weekdays else 0,
+                "min_staff_sunday":1 if 0 in operating_weekdays else 0,
+                "effective_from":str(START),"effective_to":None})
     upsert(db,"employee_assignments",assignments)
     upsert(db,"work_rules",rules)
 
     weekly=[]
     for n,(code,_,_) in enumerate(PEOPLE,1):
-        dow=(n-1)%7
+        dow=preferred_off_by_employee[ident(f"employee-{code}")]
         weekly.append({"id":ident(f"weekly-off-{code}-{dow}"),
             "employee_id":ident(f"employee-{code}"),"day_of_week":dow,
             "is_preferred":True,"effective_from":str(START)})
@@ -152,4 +176,5 @@ def main() -> None:
 
 if __name__=="__main__":
     main()
+
 
