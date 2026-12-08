@@ -179,6 +179,7 @@ def check_realistic_seed_dataset_offline() -> None:
     assert len(data["employees"]) == 30
     assert len(data["brands"]) == 25
     assert len(data["pods"]) == 5
+    assert all(rule.get("effective_to") is None for rule in data["work_rules"])
     assigned_by_brand: dict[str, set[str]] = {}
     for row in data["employee_assignments"]:
         assigned_by_brand.setdefault(row["brand_id"], set()).add(row["employee_id"])
@@ -189,11 +190,18 @@ def check_realistic_seed_dataset_offline() -> None:
     assert len(result["entries"]) >= 30 * 28  # an employee can have multiple compatible process rows on one date
     assert sum(row["status"] == "leave" for row in result["entries"]) == 6
     assert sum(row["status"] == "comp_off" for row in result["entries"]) == 6
-    assert result["summary"]["coverage_gaps"] > 0  # sample minimums intentionally exceed some available staffing
+    assert result["summary"]["coverage_gaps"] > 0  # approved February leave is uncovered in the single-worker sample
+    assert not any(row["conflict_type"] == "preferred_weekly_off" for row in result["conflicts"])
     unsafe = {"approved_unavailability", "hard_weekly_off", "allocation_overload", "incompatible_shifts", "invalid_assignment"}
     assert not any(row["conflict_type"] in unsafe for row in result["conflicts"])
     report = coverage_report(data, 2026, 2, result["entries"])
     assert sum(row["gap"] > 0 for row in report) == result["summary"]["coverage_gaps"]
+
+    december = generate_month(data, 2026, 12)
+    assert december["summary"]["coverage_gaps"] == 0
+    assert december["summary"]["errors"] == 0
+    assert december["summary"]["warnings"] == 0
+    assert december["status"] == "validated"
 
 
 def check_larger_roster() -> None:
@@ -240,3 +248,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
