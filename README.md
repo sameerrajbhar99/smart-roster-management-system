@@ -2,6 +2,10 @@
 
 A Streamlit dashboard for creating and reviewing monthly staff rosters across brands, processes, and operational pods.
 
+## Deployment
+
+**Live demo:** Pending deployment; there is no public app URL yet.
+
 ## What the assignment asked for
 
 - Maintain employees, pods, brands, processes, work rules, availability, weekly offs, and holidays.
