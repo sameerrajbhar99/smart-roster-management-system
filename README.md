@@ -4,7 +4,7 @@ A Streamlit dashboard for creating and reviewing monthly staff rosters across br
 
 ## Deployment
 
-**Live demo:** Pending deployment; there is no public app URL yet.
+**Live demo:** [Open the password-protected demo](https://smart-roster-management-system-7tqxjkcbof8psjwfvtehq7.streamlit.app/). Demo password is shared on request.
 
 ## What the assignment asked for
 
@@ -35,3 +35,4 @@ python tests\manager_change_smoke.py
 ```
 
 These checks use fictional or in-memory data and do not contact Supabase.
+
